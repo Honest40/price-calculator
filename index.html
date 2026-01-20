@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HB Graphics | Quotation System</title>
+
+<style>
+:root{
+ --orange:#f57c00;
+ --red:#e53935;
+ --bg:#fff8f2;
+}
+*{box-sizing:border-box;font-family:Segoe UI,Tahoma}
+body{margin:0;background:var(--bg);color:#333}
+.container{max-width:900px;margin:auto;padding:15px}
+
+header{text-align:center;padding:20px}
+header h1{
+ background:linear-gradient(90deg,var(--orange),var(--red));
+ -webkit-background-clip:text;
+ -webkit-text-fill-color:transparent;
+}
+
+.card{
+ background:#fff;
+ border-radius:16px;
+ padding:20px;
+ margin-bottom:20px;
+ box-shadow:0 8px 25px rgba(0,0,0,.08);
+}
+
+label{font-weight:600;margin-top:12px;display:block}
+input,select,textarea{
+ width:100%;
+ padding:12px;
+ border-radius:10px;
+ border:1px solid var(--orange);
+ margin-top:6px;
+}
+
+button{
+ background:linear-gradient(90deg,var(--orange),var(--red));
+ color:#fff;border:none;
+ padding:14px;border-radius:12px;
+ font-weight:bold;cursor:pointer;
+ width:100%;margin-top:15px;
+}
+
+.table{width:100%;border-collapse:collapse;margin-top:10px}
+.table th,.table td{
+ padding:10px;border-bottom:1px solid #eee;font-size:14px
+}
+.table th{color:var(--red)}
+
+.remove-btn{
+ background:#ffebee;
+ color:#c62828;
+ border:none;
+ padding:6px 10px;
+ border-radius:8px;
+ cursor:pointer;
+}
+
+.total-box{
+ background:#fff3e0;
+ padding:15px;
+ border-radius:12px;
+ font-weight:bold;
+ margin-top:10px;
+}
+
+.actions a{
+ display:inline-block;
+ margin-top:10px;
+ padding:12px 18px;
+ background:var(--red);
+ color:#fff;border-radius:10px;
+ text-decoration:none;
+}
+.actions a:last-child{margin-left:10px}
+
+@media(max-width:600px){
+ .table th,.table td{font-size:13px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<header>
+<h1>HB Graphics Quotation Calculator</h1>
+<p>Printing • Branding • Embroidery</p>
+</header>
+
+<!-- ADD ITEM -->
+<div class="card">
+<h3>Add Item</h3>
+
+<label>Service / Product</label>
+<select id="type">
+<option value="pvc">PVC Banner – K175/m²</option>
+<option value="vinyl">Vinyl Sticker – K150/m²</option>
+<option value="contra">Contra Sticker – K320/m²</option>
+<option value="floast">Floast Sticker – K300/m²</option>
+<option value="round">Round Neck T-Shirt + Print</option>
+<option value="golf">Golf T-Shirt Embroidery</option>
+<option value="cap">Embroidered Cap</option>
+<option value="pocket">Pocket Logo Embroidery</option>
+<option value="design">Graphic Design</option>
+<option value="custom">Other / Inquiry</option>
+</select>
+
+<div id="customBox" style="display:none">
+<label>Describe Service / Product</label>
+<textarea id="customName" placeholder="Describe what you need"></textarea>
+</div>
+
+<label>Quantity / Width</label>
+<input type="number" id="a" placeholder="Quantity or meters">
+
+<label>Height (if applicable)</label>
+<input type="number" id="b" placeholder="Meters (optional)">
+
+<button onclick="addItem()">➕ Add to Quotation</button>
+</div>
+
+<!-- QUOTATION -->
+<div class="card">
+<h3>Quotation</h3>
+
+<table class="table">
+<thead>
+<tr><th>Item</th><th>Details</th><th>Price (K)</th><th></th></tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+
+<label>Include VAT (16%)</label>
+<select id="vat" onchange="updateTotals()">
+<option value="no">No</option>
+<option value="yes">Yes</option>
+</select>
+
+<div class="total-box" id="totals"></div>
+</div>
+
+<!-- CLIENT -->
+<div class="card">
+<h3>Send Quotation</h3>
+
+<label>Client Name</label>
+<input id="client">
+
+<label>WhatsApp or Email</label>
+<input id="contact">
+
+<button onclick="send()">Generate & Send</button>
+
+<div class="actions" id="links"></div>
+</div>
+
+</div>
+
+<script>
+const prices={
+ pvc:175,vinyl:150,contra:320,floast:300,
+ round:{min:5,low:180,bulk:150},
+ golf:{min:5,low:250,bulk:235},
+ cap:{min:3,low:100,bulk:75},
+ pocket:{min:5,low:50,bulk:35}
+};
+let items=[];
+
+type.onchange=()=>customBox.style.display=type.value==="custom"?"block":"none";
+
+function addItem(){
+ let t=type.value;
+ let a=parseFloat(document.getElementById('a').value);
+ let b=parseFloat(document.getElementById('b').value)||1;
+ if(!a||a<=0){alert("Enter valid values");return}
+
+ let name="",details="",price=0;
+
+ if(prices[t] && typeof prices[t]==="number"){
+  if(a<1)a=1;if(b<1)b=1;
+  price=a*b*prices[t];
+  name=t.toUpperCase();
+  details=`${a} x ${b} m`;
+ }
+ else if(t==="design"){
+  price=a;
+  name="Graphic Design";
+  details="Design Service";
+ }
+ else if(t==="custom"){
+  name=customName.value||"Custom Inquiry";
+  price=0;
+  details="Price on request";
+ }
+ else{
+  let p=prices[t];
+  let unit=a>=p.min?p.bulk:p.low;
+  price=a*unit;
+  name=t.toUpperCase();
+  details=`Qty ${a}`;
+ }
+
+ items.push({name,details,price});
+ render();
+}
+
+function render(){
+ list.innerHTML="";
+ items.forEach((i,idx)=>{
+  list.innerHTML+=`
+   <tr>
+    <td>${i.name}</td>
+    <td>${i.details}</td>
+    <td>${i.price.toFixed(2)}</td>
+    <td><button class="remove-btn" onclick="remove(${idx})">✖</button></td>
+   </tr>`;
+ });
+ updateTotals();
+}
+
+function remove(i){
+ items.splice(i,1);
+ render();
+}
+
+function updateTotals(){
+ let sub=items.reduce((t,i)=>t+i.price,0);
+ let vatAmt=vat.value==="yes"?sub*0.16:0;
+ totals.innerHTML=
+ `Subtotal: K${sub.toFixed(2)}<br>
+ VAT: K${vatAmt.toFixed(2)}<br>
+ <strong>Total: K${(sub+vatAmt).toFixed(2)}</strong><br>
+ <small>Design fee may be separate</small>`;
+}
+
+function send(){
+ if(!client.value||!contact.value){alert("Fill client info");return}
+ let txt=`HB GRAPHICS QUOTATION\nClient: ${client.value}\n\n`;
+ items.forEach(i=>txt+=`${i.name} (${i.details}) - K${i.price}\n`);
+ txt+=`\n${totals.innerText}`;
+ links.innerHTML=
+ `<a target="_blank" href="https://wa.me/260XXXXXXXXX?text=${encodeURIComponent(txt)}">WhatsApp</a>
+  <a href="mailto:${contact.value}?subject=HB Graphics Quotation&body=${encodeURIComponent(txt)}">Email</a>`;
+}
+</script>
+
+</body>
+</html>
